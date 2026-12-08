@@ -3,19 +3,22 @@
 <plist version="1.0">
 <dict>
     <!--
-        MediaPorter needs to dlopen Apple's private MobileDevice.framework
-        and AirTrafficHost.framework at runtime (see Sync/Frameworks.swift).
-        Those frameworks are signed by Apple, not by us, so the hardened
-        runtime's library-validation will refuse to load them unless we
-        opt out here. Notarization accepts this entitlement — it's a
-        runtime-protections relaxation, not an API restriction.
+        No hardened-runtime exceptions. Do NOT add
+        com.apple.security.cs.disable-library-validation back: it is not
+        needed for what MediaPorter dlopens (Sync/Frameworks.swift).
 
-        We also ship libcig.dylib under Resources/, signed with our
-        Developer ID — library-validation would still allow it (same
-        Team ID), but explicit opt-out keeps the rule consistent for
-        every dylib we load.
+        Library validation lets a hardened process load code signed by
+        Apple (platform binaries) or by its own Team ID:
+          - MobileDevice.framework, AirTrafficHost.framework: Apple-signed.
+          - libcig.dylib: signed by release.sh with our Developer ID
+            (BKY9R5336T), the same team as the app.
+        A libcig.dylib that is NOT signed with our team (ad-hoc, or left
+        unsigned by a broken release.sh) is refused with "mapping process
+        and mapped file (non-platform) have different Team IDs", and the
+        app shows the framework-compatibility alert at launch.
+
+        Measured 2026-12-08 on macOS 27.2 — see research/docs/HISTORY.md
+        "2026-12-08 — disable-library-validation is not needed".
     -->
-    <key>com.apple.security.cs.disable-library-validation</key>
-    <true/>
 </dict>
 </plist>

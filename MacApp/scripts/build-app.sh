@@ -73,7 +73,10 @@ echo "==> swift build -c release (arm64)"
 cd "$MACAPP_DIR"
 swift build -c release --arch arm64
 
-BIN_PATH="$MACAPP_DIR/.build/arm64-apple-macosx/release/MediaPorter"
+# Ask SwiftPM where it put the products: the layout moved with Swift 6.4
+# (.build/arm64-apple-macosx/release → .build/out/Products/Release).
+BIN_DIR="$(swift build -c release --arch arm64 --show-bin-path)"
+BIN_PATH="$BIN_DIR/MediaPorter"
 if [[ ! -f "$BIN_PATH" ]]; then
     echo "ERROR: SwiftPM didn't produce $BIN_PATH" >&2
     exit 1
@@ -86,7 +89,7 @@ cp "$BIN_PATH" "$APP_DIR/Contents/MacOS/MediaPorter"
 # (MediaPorter_MediaPorterCore.bundle). That's where Bundle.module looks
 # at runtime, so it's the only place libcig.dylib + SyncAuthSeed.dat need
 # to live. Don't duplicate them at Contents/Resources/.
-BUNDLE_SRC="$MACAPP_DIR/.build/arm64-apple-macosx/release/MediaPorter_MediaPorterCore.bundle"
+BUNDLE_SRC="$BIN_DIR/MediaPorter_MediaPorterCore.bundle"
 if [[ ! -d "$BUNDLE_SRC" ]]; then
     echo "ERROR: SwiftPM didn't emit $BUNDLE_SRC (libcig.dylib + SyncAuthSeed.dat missing)" >&2
     exit 1

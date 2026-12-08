@@ -6,6 +6,19 @@ If a finding here was later corrected, the correction is noted inline (or at the
 
 ---
 
+## 2026-12-08 — `disable-library-validation` is not needed
+
+**Question.** `MediaPorter.entitlements` carried `com.apple.security.cs.disable-library-validation` on the theory that the hardened runtime refuses to `dlopen` the Apple-signed `MobileDevice.framework` and `AirTrafficHost.framework`. Is that true?
+
+**No.** Library validation admits Apple platform code and code signed with the process's own Team ID. Measured on macOS 27.2 (m5x), Developer ID signing, `--options runtime`, no entitlements:
+
+- A probe binary `dlopen`ed MobileDevice, AirTrafficHost and a BKY9R5336T-signed `libcig.dylib`: all OK.
+- Control: the same `libcig.dylib` re-signed ad-hoc was refused — `mapping process and mapped file (non-platform) have different Team IDs`. So validation was really enforced; with the entitlement the ad-hoc copy loaded.
+- `mediaporterctl smoke-test` on AkmDuo (USB): PASS twice (synced, row bound, file on device, deleted).
+- The app built by `build-app.sh` and signed by `release.sh`'s `sign_app` with an empty entitlements dict: `vmmap` shows all three libraries mapped, no `prereq.frameworks` error, AkmDuo shown connected.
+
+**Consequence.** The entitlement is gone (next release after 0.9.1). The one thing that now matters is that `release.sh` signs `libcig.dylib` with our Developer ID: an unsigned or other-team copy fails to load and the app shows the framework-compatibility alert. `release.sh` stops if it can't find `libcig.dylib`; Swift 6.4 moved it to `MediaPorter_MediaPorterCore.bundle/Contents/Resources/`, which the old hard-coded path would have missed. Not measured: a notarized, quarantined copy (library validation does not depend on notarization), and any macOS older than 27.2 — the app supports macOS 14+, so run the smoke test on an older macOS before the release that drops the entitlement if one is at hand.
+
 ## 2026-08-20 — `delete_track` destroys the bound file (no-reupload repair is dead)
 
 **Question.** A collapsed season (CLAUDE.md #6) is repaired by deleting the wrongly-keyed rows and re-syncing them, because `album_order` is stamped from the row's own `season_number` at INSERT time. That needs the source files. Can the repair be done without them, reusing the bytes already on the device — the trick `recoverOrphansEndToEnd` uses ("No re-upload — purely reuses bytes already on the device", `OrphanRecovery.swift:56`)?

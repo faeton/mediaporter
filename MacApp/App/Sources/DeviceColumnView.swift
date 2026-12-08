@@ -31,6 +31,7 @@ struct DeviceColumnView: View {
                 DeviceSilhouette(
                     connected: pipeline.isDeviceConnected,
                     deviceClass: pipeline.deviceInfo?.deviceClass ?? "iPad",
+                    productType: pipeline.deviceInfo?.productType ?? "",
                     theme: theme,
                     accent: accent
                 )
@@ -571,13 +572,20 @@ private struct RunSummaryCard: View {
 
 /// Connected-device silhouette. Reshapes itself to roughly match the
 /// device class — iPad is wide-ish, iPhone is narrow + tall with a Dynamic
-/// Island, iPod has a chunky home-button bezel below the screen. Anything
-/// unknown falls back to the iPad shape.
+/// Island, iPod has a chunky home-button bezel below the screen, and a
+/// book-style foldable (iPhone Duo) is drawn opened, its two halves angled
+/// slightly at the hinge. Anything unknown falls back to the iPad shape.
 struct DeviceSilhouette: View {
     let connected: Bool
     let deviceClass: String
+    var productType: String = ""
     let theme: Theme
     let accent: AccentKey
+
+    /// Book-style foldables, by ProductType. Their deviceClass is "iPhone",
+    /// so the class alone would draw a bar phone.
+    static let foldableProductTypes: Set<String> = ["iPhone19,4"]
+    private var isFoldable: Bool { Self.foldableProductTypes.contains(productType) }
 
     private var bodyFill: Color { theme.dark ? Color(hex: 0x28282C) : Color(hex: 0xD5DAE3) }
     private var screenFill: Color { theme.dark ? Color(hex: 0x0F0F12) : Color(hex: 0x1F2024) }
@@ -636,8 +644,110 @@ struct DeviceSilhouette: View {
     }
 
     var body: some View {
+        if isFoldable {
+            foldableBody
+        } else {
+            barBody
+        }
+    }
+
+    // MARK: Foldable (opened book, angled at the hinge)
+
+    /// The iPhone Duo folds like a book. Closed it is a short, wide slab
+    /// (84.1 × 117.8 mm; its cover display reports 1398×2034 px, the same
+    /// shape); opened it is two of those side by side, 168 × 118 mm, wider
+    /// than tall. So the opened silhouette is landscape, each half keeps the
+    /// closed proportions (≈0.71), and the inner screen runs edge to edge
+    /// across the hinge.
+    private enum Fold {
+        static let halfW: CGFloat = 80, bodyH: CGFloat = 112
+        static let bezel: CGFloat = 4
+        static let corner: CGFloat = 14, screenCorner: CGFloat = 10
+        /// How far each half swings back from flat. Small: it should read
+        /// as "opened foldable", not as a closed book.
+        static let angle: Double = 16
+    }
+
+    private var foldableBody: some View {
+        let screenW = (Fold.halfW - Fold.bezel) * 2
+        let screenH = Fold.bodyH - Fold.bezel * 2
+        return VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                foldHalf(leading: true, screenW: screenW, screenH: screenH)
+                    .rotation3DEffect(.degrees(Fold.angle), axis: (x: 0, y: 1, z: 0),
+                                      anchor: .trailing, perspective: 0.6)
+                foldHalf(leading: false, screenW: screenW, screenH: screenH)
+                    .rotation3DEffect(.degrees(-Fold.angle), axis: (x: 0, y: 1, z: 0),
+                                      anchor: .leading, perspective: 0.6)
+            }
+            Ellipse()
+                .fill(Color.black.opacity(0.2))
+                .frame(width: Fold.halfW * 2 * 0.87, height: 10)
+                .blur(radius: 3)
+                .offset(y: -4)
+        }
+    }
+
+    /// One half of the opened foldable: body panel, its share of the inner
+    /// screen (the full mock grid, clipped to this half so the grid runs
+    /// across the hinge), a crease shadow along the hinge edge, and the
+    /// punch-hole camera on the right half.
+    private func foldHalf(leading: Bool, screenW: CGFloat, screenH: CGFloat) -> some View {
+        let outer = leading
+            ? UnevenRoundedRectangle(topLeadingRadius: Fold.corner, bottomLeadingRadius: Fold.corner,
+                                     bottomTrailingRadius: 0, topTrailingRadius: 0)
+            : UnevenRoundedRectangle(topLeadingRadius: 0, bottomLeadingRadius: 0,
+                                     bottomTrailingRadius: Fold.corner, topTrailingRadius: Fold.corner)
+        let screen = leading
+            ? UnevenRoundedRectangle(topLeadingRadius: Fold.screenCorner, bottomLeadingRadius: Fold.screenCorner,
+                                     bottomTrailingRadius: 0, topTrailingRadius: 0)
+            : UnevenRoundedRectangle(topLeadingRadius: 0, bottomLeadingRadius: 0,
+                                     bottomTrailingRadius: Fold.screenCorner, topTrailingRadius: Fold.screenCorner)
+        let halfScreenW = screenW / 2
+        return ZStack(alignment: leading ? .trailing : .leading) {
+            outer
+                .fill(bodyFill)
+                .overlay(outer.strokeBorder(theme.chromeBorder, lineWidth: 0.5))
+                .frame(width: Fold.halfW, height: Fold.bodyH)
+
+            ZStack {
+                screen.fill(screenFill)
+                if connected {
+                    screenContents(width: screenW, height: screenH)
+                        .frame(width: screenW, height: screenH)
+                        .offset(x: leading ? halfScreenW / 2 : -halfScreenW / 2)
+                        .frame(width: halfScreenW, height: screenH)
+                        .clipShape(screen)
+                }
+                // Crease: a soft shadow on each side of the hinge.
+                LinearGradient(
+                    colors: [Color.black.opacity(0), Color.black.opacity(theme.dark ? 0.45 : 0.3)],
+                    startPoint: leading ? .leading : .trailing,
+                    endPoint: leading ? .trailing : .leading
+                )
+                .frame(width: 8)
+                .frame(maxWidth: .infinity, alignment: leading ? .trailing : .leading)
+                .allowsHitTesting(false)
+                // Front camera, top corner of the right half: clear of the
+                // mock title bar, which starts at the top left.
+                if !leading {
+                    Circle()
+                        .fill(Color.black)
+                        .frame(width: 5, height: 5)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                        .padding(.trailing, 7).padding(.top, 6)
+                }
+            }
+            .frame(width: halfScreenW, height: screenH)
+        }
+        .frame(width: Fold.halfW, height: Fold.bodyH)
+    }
+
+    // MARK: Bar phone / iPad / iPod
+
+    private var barBody: some View {
         let s = shape
-        VStack(spacing: 0) {
+        return VStack(spacing: 0) {
             ZStack {
                 // Body
                 RoundedRectangle(cornerRadius: s.cornerRadius)
@@ -693,10 +803,11 @@ struct DeviceSilhouette: View {
 
     /// Mock TV-app grid drawn inside the device screen. Number of columns
     /// scales to whichever device shape we're rendering — 3 cols for iPad,
-    /// 2 for iPhone/iPod where 3 looked cramped.
+    /// 2 for iPhone/iPod where 3 looked cramped, 4 for an opened foldable.
     @ViewBuilder
     private func screenContents(width: CGFloat, height: CGFloat) -> some View {
-        let cols = width > 80 ? 3 : 2
+        // 4 columns only for the opened foldable's landscape screen.
+        let cols = width > 140 ? 4 : (width > 80 ? 3 : 2)
         let titleWidth = min(width * 0.45, 36)
         VStack(spacing: 4) {
             HStack(spacing: 2) {
@@ -717,7 +828,7 @@ struct DeviceSilhouette: View {
                 ForEach(0..<(cols * 3), id: \.self) { i in
                     RoundedRectangle(cornerRadius: 2)
                         .fill(Color.white.opacity(0.08 + 0.03 * Double(i % 3)))
-                        .frame(height: cols == 3 ? 32 : 28)
+                        .frame(height: cols == 4 ? 26 : (cols == 3 ? 32 : 28))
                 }
             }
             .padding(.horizontal, 4)

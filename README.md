@@ -84,7 +84,14 @@ When the dropped folder contains nested `Studio/*.mka` (extra dubs) or `Subs/*.s
 
 ### Signing + distribution
 
-Release builds run through `MacApp/scripts/release.sh`: arm64 SwiftPM build → bundle assembly via `build-app.sh` → sign nested binaries + the outer app with Developer ID → submit to `notarytool` (keychain profile `porter-notarization`) → staple → DMG. Private frameworks are `dlopen`-ed at runtime (not linked), which passes notarization while keeping the app App-Store-rejection-free.
+Release builds run through `MacApp/scripts/release.sh`: arm64 SwiftPM build → bundle assembly via `build-app.sh` → sign nested binaries + the outer app with Developer ID → submit to `notarytool` (keychain profile `notary`, see below) → staple → DMG. Private frameworks are `dlopen`-ed at runtime (not linked), which passes notarization while keeping the app App-Store-rejection-free.
+
+Signing and notary defaults come from `~/.config/mac-release/env` (`CODESIGN_IDENTITY`, `APPLE_TEAM_ID`, `NOTARY_PROFILE`; the environment wins, and the script's own `IDENTITY` / `PROFILE` win over both). The notary profile is made once per machine from an App Store Connect Team API key:
+
+```bash
+xcrun notarytool store-credentials notary --key AuthKey_XXXX.p8 --key-id <id> --issuer <issuer uuid>
+xcrun notarytool history --keychain-profile notary   # check it works
+```
 
 ### Protocol details
 

@@ -2,6 +2,21 @@
 
 The Swift MacApp under `MacApp/` is the shipping target. Versions starting with 0.4.0 track the MacApp; the 0.1.x – 0.3.x entries describe the now-frozen Python CLI under `python-reference/`.
 
+## Unreleased
+
+### Changed
+
+- **No hardened-runtime exception any more** — the app no longer carries `disable-library-validation`. It was never needed: Apple's frameworks and our own team-signed `libcig.dylib` both pass library validation. Device sync verified on an iPhone without it.
+- **`release.sh` signing and notarization** — defaults come from `~/.config/mac-release/env` (`CODESIGN_IDENTITY`, `APPLE_TEAM_ID`, `NOTARY_PROFILE`); the identity is resolved to one certificate SHA-1 and the script refuses when two match; the signed app's Team ID is checked; the notary profile (`notary`, an App Store Connect API key) is checked before building; and waiting on Apple gives up after `NOTARY_TIMEOUT_MIN` (60) minutes or `NOTARY_MAX_FAILURES` (5) failed status checks in a row, printing the submission IDs to resume by hand.
+
+### New
+
+- **iPhone Duo drawn as a foldable** — the destination panel shows the Duo opened, landscape, its halves angled at the hinge, instead of a bar iPhone, and names it "iPhone Duo".
+
+### Fixed
+
+- **Release builds broke on Swift 6.4** — SwiftPM moved its output to `.build/out/Products/Release` and gave the resource bundle a `Contents/Resources/` layout; `build-app.sh` now asks SwiftPM for the path and `release.sh` finds `libcig.dylib` in either layout.
+
 ## 0.9.1 — 2026-08-20
 
 Subtitles and season folders. External subtitle files that sit next to a video are now found and labelled properly — including the single most common naming layout, which was skipped entirely — you can attach one by hand, and Russian-language season folders are understood.

@@ -133,6 +133,11 @@ private let deviceModels: [String: (name: String, resolution: String)] = [
     "iPhone17,2": ("iPhone 16 Pro Max", "2868x1320"),
     "iPhone17,3": ("iPhone 16", "2556x1179"),
     "iPhone17,4": ("iPhone 16 Plus", "2796x1290"),
+    // Book-style foldable. The resolution is the inner display, opened
+    // (published spec 2670×1878, landscape) — the one the TV app plays on
+    // and the one DeviceSilhouette draws. The device itself reports only
+    // the cover display: ScreenWidth 1398 × ScreenHeight 2034, 3x.
+    "iPhone19,4": ("iPhone Duo", "2670x1878"),
 ]
 
 extension DeviceInfo {
