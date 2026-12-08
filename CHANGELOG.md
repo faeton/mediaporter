@@ -2,7 +2,9 @@
 
 The Swift MacApp under `MacApp/` is the shipping target. Versions starting with 0.4.0 track the MacApp; the 0.1.x – 0.3.x entries describe the now-frozen Python CLI under `python-reference/`.
 
-## Unreleased
+## 0.9.2 — 2026-12-08
+
+The iPhone Duo is recognised and drawn as the foldable it is, launch no longer claims "No device" while a plugged-in device is still being read, and the app ships without its last hardened-runtime exception.
 
 ### Changed
 

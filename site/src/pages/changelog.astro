@@ -4,6 +4,15 @@ import Base from "../layouts/Base.astro";
 // Keeping it static now to avoid coupling the site build to source layout changes in MacApp/.
 const releases = [
   {
+    version: "0.9.2",
+    date: "2026-12-08",
+    notes: [
+      "iPhone Duo support in the device panel — the Duo is named properly and drawn as an opened foldable instead of a generic iPhone.",
+      "No more \"No device\" at launch when one is plugged in — while MediaPorter is still reading a connected device it says \"Looking for devices…\", and a USB device now appears in under a second.",
+      "Tighter security — the app now runs under macOS's full hardened-runtime library checks, with no exceptions. Syncing is unchanged.",
+    ],
+  },
+  {
     version: "0.9.1",
     date: "2026-08-20",
     notes: [
