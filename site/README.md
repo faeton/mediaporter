@@ -21,12 +21,12 @@ npm run dev          # http://localhost:4321
 ```bash
 npm run build        # → dist/
 npm run preview      # local preview of the built site
-npm run deploy       # build + wrangler pages deploy dist --project-name=porter-md
+npm run deploy       # build + wrangler pages deploy (account ID-Sky, production)
 ```
 
 The site and the `porter.md` zone live in the Cloudflare account **ID-Sky** (`d25ec8516e8bff3746a7e4a2052334bd`); the Pages project `porter-md` is served at `porter-md-7zk.pages.dev`, with `porter.md` as its custom domain.
 
-`npm run deploy` sets `CLOUDFLARE_ACCOUNT_ID` because the wrangler login sees several accounts, and a Pages `wrangler.toml` can't hold `account_id`. Wrangler 3 also caches the account in `node_modules/.cache/wrangler/pages.json`, and that cache wins over the variable: if a deploy lands in the wrong account, delete that file.
+`npm run deploy` sets `CLOUDFLARE_ACCOUNT_ID` because the wrangler login sees several accounts, and a Pages `wrangler.toml` can't hold `account_id`. Wrangler 3 also caches the account in `node_modules/.cache/wrangler/pages.json`, and for `pages deploy` that cache wins over the variable, so the script deletes it first. `--branch=main` makes it a production deploy whatever branch is checked out.
 
 The first deploy needs `npx wrangler login` (one-time).
 

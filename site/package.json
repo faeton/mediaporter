@@ -9,7 +9,7 @@
     "build": "astro build",
     "preview": "astro preview",
     "astro": "astro",
-    "deploy": "astro build && CLOUDFLARE_ACCOUNT_ID=d25ec8516e8bff3746a7e4a2052334bd wrangler pages deploy dist --project-name=porter-md"
+    "deploy": "astro build && rm -f node_modules/.cache/wrangler/pages.json && CLOUDFLARE_ACCOUNT_ID=d25ec8516e8bff3746a7e4a2052334bd wrangler pages deploy dist --project-name=porter-md --branch=main"
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.2",
