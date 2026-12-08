@@ -15,6 +15,7 @@ The Swift MacApp under `MacApp/` is the shipping target. Versions starting with 
 
 ### Fixed
 
+- **"No device" at launch with a device plugged in** — the panel claimed there was no device for the first seconds while an attached one was still being read. It now says "Looking for devices…" until one turns up or 6 s pass, and polls faster meanwhile, so a USB device appears in under a second.
 - **Release builds broke on Swift 6.4** — SwiftPM moved its output to `.build/out/Products/Release` and gave the resource bundle a `Contents/Resources/` layout; `build-app.sh` now asks SwiftPM for the path and `release.sh` finds `libcig.dylib` in either layout.
 
 ## 0.9.1 — 2026-08-20

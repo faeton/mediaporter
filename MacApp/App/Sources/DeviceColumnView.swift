@@ -199,6 +199,17 @@ struct DeviceColumnView: View {
                     .foregroundStyle(theme.textDim)
                     .multilineTextAlignment(.center)
                     .lineSpacing(2)
+            } else if pipeline.isSearchingForDevices {
+                HStack(spacing: 6) {
+                    ProgressView().controlSize(.small)
+                    Text("Looking for devices…")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(theme.text)
+                }
+                Text("Checking USB and Wi-Fi.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(theme.textDim)
+                    .multilineTextAlignment(.center)
             } else {
                 Text("No device")
                     .font(.system(size: 14, weight: .semibold))

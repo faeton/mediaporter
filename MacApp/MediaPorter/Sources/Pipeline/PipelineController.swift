@@ -11,6 +11,14 @@ public class PipelineController {
     public var selectedJobID: UUID?
     public var deviceName: String?
     public var isDeviceConnected = false
+    /// True from launch until the first device turns up or the discovery
+    /// grace period runs out, so the UI says "Looking for devices…" instead
+    /// of claiming "No device" while an attached one is still being read.
+    public var isSearchingForDevices = true
+    /// How long launch-time discovery may take before an empty list means
+    /// "no device". USB devices attach in about a second; Wi-Fi ones over
+    /// Bonjour take a few more.
+    static let deviceSearchGrace: TimeInterval = 6
     public var deviceInfo: DeviceInfo?
     public var availableDevices: [DeviceInfo] = []
     /// User-chosen device UDID. When nil, we auto-pick the preferred (iPad first).
@@ -679,6 +687,7 @@ public class PipelineController {
         Task { @MainActor [weak self] in
             var lastDiskQuery: Date = .distantPast
             var lastDiskUDID: String? = nil
+            let searchStarted = Date()
             while let self {
                 // Re-query any devices whose lockdown values were unreadable at
                 // attach time (Wi-Fi-discovered with stale trust, USB pre-handshake).
@@ -709,6 +718,7 @@ public class PipelineController {
                     self.deviceName = device.displayName
                     self.deviceInfo = device
                     self.isDeviceConnected = true
+                    self.isSearchingForDevices = false
 
                     // Reset cached disk numbers when the active device changes.
                     if lastDiskUDID != device.udid {
@@ -738,8 +748,14 @@ public class PipelineController {
                     self.deviceTotalBytes = nil
                     self.isDeviceConnected = false
                     lastDiskUDID = nil
+                    if self.isSearchingForDevices,
+                       Date().timeIntervalSince(searchStarted) >= Self.deviceSearchGrace {
+                        self.isSearchingForDevices = false
+                    }
                 }
-                try? await Task.sleep(for: .seconds(2))
+                // Poll quickly while the launch search is on, so an attached
+                // device shows up as soon as it is readable.
+                try? await Task.sleep(for: .seconds(self.isSearchingForDevices ? 0.5 : 2))
             }
         }
     }
