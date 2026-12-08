@@ -24,10 +24,11 @@ npm run preview      # local preview of the built site
 npm run deploy       # build + wrangler pages deploy dist --project-name=porter-md
 ```
 
-The first deploy needs:
-1. `npx wrangler login` (one-time).
-2. A Pages project named `porter-md` (the deploy command creates it if missing).
-3. Custom domain `porter.md` attached in the Cloudflare dashboard, pointing CNAME at the Pages project.
+The site and the `porter.md` zone live in the Cloudflare account **ID-Sky** (`d25ec8516e8bff3746a7e4a2052334bd`); the Pages project `porter-md` is served at `porter-md-7zk.pages.dev`, with `porter.md` as its custom domain.
+
+`npm run deploy` sets `CLOUDFLARE_ACCOUNT_ID` because the wrangler login sees several accounts, and a Pages `wrangler.toml` can't hold `account_id`. Wrangler 3 also caches the account in `node_modules/.cache/wrangler/pages.json`, and that cache wins over the variable: if a deploy lands in the wrong account, delete that file.
+
+The first deploy needs `npx wrangler login` (one-time).
 
 ## Structure
 
