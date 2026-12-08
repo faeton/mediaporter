@@ -21,12 +21,13 @@ npm run dev          # http://localhost:4321
 ```bash
 npm run build        # → dist/
 npm run preview      # local preview of the built site
-npm run deploy       # build + wrangler pages deploy (account ID-Sky, production)
+npm run deploy          # production: build + wrangler pages deploy (account ID-Sky)
+npm run deploy:preview  # preview deploy of the current branch
 ```
 
 The site and the `porter.md` zone live in the Cloudflare account **ID-Sky** (`d25ec8516e8bff3746a7e4a2052334bd`); the Pages project `porter-md` is served at `porter-md-7zk.pages.dev`, with `porter.md` as its custom domain.
 
-`npm run deploy` sets `CLOUDFLARE_ACCOUNT_ID` because the wrangler login sees several accounts, and a Pages `wrangler.toml` can't hold `account_id`. Wrangler 3 also caches the account in `node_modules/.cache/wrangler/pages.json`, and for `pages deploy` that cache wins over the variable, so the script deletes it first. `--branch=main` makes it a production deploy whatever branch is checked out.
+Both run `scripts/deploy.sh`. It sets `CLOUDFLARE_ACCOUNT_ID` because the wrangler login sees several accounts, and a Pages `wrangler.toml` can't hold `account_id`. Wrangler 3 also caches the account in `node_modules/.cache/wrangler/pages.json`, and for `pages deploy` that cache wins over the variable, so the script deletes it first. A production deploy passes `--branch=main` (the project's production branch, checked 2026-12-08) and refuses to run unless `main` is checked out with no uncommitted changes under `site/`; `deploy:preview` deploys under the current branch name instead and refuses on `main`.
 
 The first deploy needs `npx wrangler login` (one-time).
 
