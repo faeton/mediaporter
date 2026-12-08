@@ -29,16 +29,21 @@
 # Settings, each read in this order: the script's own name, then the
 # machine-wide name from the environment, then ~/.config/mac-release/env
 # (KEY=value lines, read here, never sourced), then the built-in default.
-#   IDENTITY  / CODESIGN_IDENTITY  signing identity, a name or a SHA-1. A name
-#                                  is resolved to the SHA-1 of the one valid
-#                                  certificate that has it; two matches (a
-#                                  renewal keeps the name) is an error.
+#   IDENTITY  / CODESIGN_IDENTITY  signing identity: the FULL certificate name
+#                                  or a SHA-1 (codesign's substring matching
+#                                  is not used, so "Developer ID Application"
+#                                  alone is refused). A name is resolved to
+#                                  the SHA-1 of the one valid certificate that
+#                                  has it; two matches (a renewal keeps the
+#                                  name) is an error.
 #   APPLE_TEAM_ID                  team the signed app must carry (BKY9R5336T)
 #   PROFILE   / NOTARY_PROFILE     notarytool keychain profile (notary)
 #   NOTARY_TIMEOUT_MIN             give up polling one submission after this
 #                                  many minutes (60)
 #   NOTARY_MAX_FAILURES            give up after this many failed status
 #                                  queries in a row (5)
+#   NOTARY_QUERY_TIMEOUT_SEC       kill one status query that hangs this long
+#                                  and count it as a failure (120)
 
 set -euo pipefail
 
@@ -51,6 +56,8 @@ die() { echo "ERROR: $*" >&2; exit 1; }
 MAC_RELEASE_ENV="${XDG_CONFIG_HOME:-$HOME/.config}/mac-release/env"
 if [[ -f "$MAC_RELEASE_ENV" ]]; then
     while IFS='=' read -r key value || [[ -n "$key" ]]; do
+        key="${key#"${key%%[![:space:]]*}"}"
+        key="${key#export }"             # tolerate shell-rc style lines
         key="${key//[[:space:]]/}"
         [[ "$key" =~ ^(CODESIGN_IDENTITY|APPLE_TEAM_ID|NOTARY_PROFILE)$ ]] || continue
         # The format is bare KEY=value, but forgive a CR, edge spaces and
@@ -67,6 +74,7 @@ APPLE_TEAM_ID="${APPLE_TEAM_ID:-BKY9R5336T}"
 PROFILE="${PROFILE:-${NOTARY_PROFILE:-notary}}"
 NOTARY_TIMEOUT_MIN="${NOTARY_TIMEOUT_MIN:-60}"
 NOTARY_MAX_FAILURES="${NOTARY_MAX_FAILURES:-5}"
+NOTARY_QUERY_TIMEOUT_SEC="${NOTARY_QUERY_TIMEOUT_SEC:-120}"
 
 # Sign by SHA-1. A name is resolved to the one valid certificate carrying
 # it; refuse rather than guess when two match.
@@ -186,7 +194,17 @@ sign_app() {
     local team
     team=$(codesign -dvv "$app" 2>&1 | sed -n 's/^TeamIdentifier=//p')
     [[ "$team" == "$APPLE_TEAM_ID" ]] || die "$app is signed by team '$team', want $APPLE_TEAM_ID"
-    echo "    signed by team $team"
+    # libcig.dylib must carry the app's team: with no disable-library-
+    # validation entitlement, any other team makes dlopen refuse it at
+    # runtime, after notarization has happily accepted the app.
+    local part part_team
+    for part in "$cig" "$bundle"; do
+        [[ "$part" == "$bundle" && ! -d "$bundle/Contents" ]] && continue
+        part_team=$(codesign -dvv "$part" 2>&1 | sed -n 's/^TeamIdentifier=//p')
+        [[ "$part_team" == "$APPLE_TEAM_ID" ]] \
+            || die "${part#"$app/"} is signed by team '$part_team', want $APPLE_TEAM_ID"
+    done
+    echo "    signed by team $team (app, libcig)"
     spctl --assess --type execute --verbose=4 "$app" 2>&1 || \
         echo "    (spctl rejected — expected pre-notarization)"
 }
@@ -227,7 +245,9 @@ wait_notary() {
             return 1
         fi
         local info status
-        if ! info=$(xcrun notarytool info "$uuid" --keychain-profile "$PROFILE" --output-format json 2>&1); then
+        local remaining=$(( deadline - SECONDS ))
+        local cap=$(( remaining < NOTARY_QUERY_TIMEOUT_SEC ? remaining : NOTARY_QUERY_TIMEOUT_SEC ))
+        if ! info=$(notary_info_bounded "$uuid" "$cap"); then
             failures=$(( failures + 1 ))
             last_error=$(tr '\n' ' ' <<< "$info")
             echo "  [$label] info query failed ($failures/$NOTARY_MAX_FAILURES; an auth error means the API key in profile '$PROFILE' was revoked or is wrong): $last_error"
@@ -262,6 +282,31 @@ wait_notary() {
                 ;;
         esac
     done
+}
+
+# `notarytool info` with a time cap (macOS has no `timeout`): a query stuck
+# on a stalled socket would otherwise hold wait_notary past its deadline.
+# Prints notarytool's output; exits nonzero on failure or when killed.
+notary_info_bounded() {
+    local uuid="$1" cap="$2" out pid waited=0 rc=0
+    out=$(mktemp -t notary-info)
+    xcrun notarytool info "$uuid" --keychain-profile "$PROFILE" --output-format json >"$out" 2>&1 &
+    pid=$!
+    while kill -0 "$pid" 2>/dev/null; do
+        if (( waited >= cap )); then
+            # xcrun runs notarytool as a child: take both down.
+            pkill -P "$pid" 2>/dev/null || true
+            kill "$pid" 2>/dev/null || true
+            wait "$pid" 2>/dev/null || true
+            echo "notarytool info hung for ${cap}s and was killed"
+            rm -f "$out"
+            return 1
+        fi
+        sleep 1; waited=$(( waited + 1 ))
+    done
+    wait "$pid" || rc=$?
+    cat "$out"; rm -f "$out"
+    return "$rc"
 }
 
 notary_give_up() {

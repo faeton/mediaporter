@@ -583,7 +583,8 @@ struct DeviceSilhouette: View {
     let accent: AccentKey
 
     /// Book-style foldables, by ProductType. Their deviceClass is "iPhone",
-    /// so the class alone would draw a bar phone.
+    /// so the class alone would draw a bar phone. Only 19,4 is known; keep
+    /// in step with the iPhone Duo entry in Device.swift's deviceModels.
     static let foldableProductTypes: Set<String> = ["iPhone19,4"]
     private var isFoldable: Bool { Self.foldableProductTypes.contains(productType) }
 

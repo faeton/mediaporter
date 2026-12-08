@@ -133,7 +133,9 @@ private let deviceModels: [String: (name: String, resolution: String)] = [
     "iPhone17,2": ("iPhone 16 Pro Max", "2868x1320"),
     "iPhone17,3": ("iPhone 16", "2556x1179"),
     "iPhone17,4": ("iPhone 16 Plus", "2796x1290"),
-    // Book-style foldable. The resolution is the inner display, opened
+    // Book-style foldable; 19,4 is the only ProductType seen so far — add
+    // any sibling here AND to DeviceSilhouette.foldableProductTypes.
+    // The resolution is the inner display, opened
     // (published spec 2670×1878, landscape) — the one the TV app plays on
     // and the one DeviceSilhouette draws. The device itself reports only
     // the cover display: ScreenWidth 1398 × ScreenHeight 2034, 3x.
@@ -307,6 +309,12 @@ private func screenSpecsForProduct(_ productType: String, deviceClass: String) -
         let pt = productType.lowercased()
         if pt.contains("iphone8,4") || pt.contains("iphone12,8") || pt.contains("iphone14,6") {
             return (1334, 2) // iPhone SE (2x retina)
+        }
+        if pt == "iphone19,4" {
+            // iPhone Duo: the TV app plays on the opened inner display,
+            // 2670×1878 (long side, as for the other iPhones). The device
+            // reports only its cover display, so take the published spec.
+            return (2670, 3)
         }
         return (2556, 3) // Most modern iPhones
     }
